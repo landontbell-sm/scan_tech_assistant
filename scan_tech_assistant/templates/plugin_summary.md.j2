@@ -1,13 +1,19 @@
-{% if plugin.name %}
-## {{ plugin.name }}
-{% endif %}
-Plugin {{ plugin_id }}{% if plugin.risk_factor %} · Risk: **{{ plugin.risk_factor }}**{% endif %}
-
-{% if plugin.description %}
-
-{{ plugin.description }}
-{% endif %}
-{% if plugin.solution %}
-
+{% if plugin.name %}## {{ plugin.name }}
+{% endif %}**Plugin:** {{ plugin_id }}
+{%- if plugin.family %}
+**Family:** {{ plugin.family }}
+{%- endif %}
+{%- if plugin.cves %}
+**CVEs:** {{ plugin.cves | join(', ') }}
+{%- endif %}
+{%- if plugin.solution %}
 **Solution:** {{ plugin.solution }}
-{% endif %}
+{%- endif %}
+{%- if plugin.synopsis %}
+**Synopsis:** {{ plugin.synopsis }}
+{%- endif %}
+{%- if plugin.description %}
+
+**Description:**
+{{ plugin.description }}
+{%- endif %}

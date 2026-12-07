@@ -98,7 +98,7 @@ async def run_turn(chat: dict) -> cl.Message:
         try:
             await stream_turn(chat["model"], messages, answer)
             return answer
-        except Exception as e:
+        except Exception as e:  # pylint: disable=broad-exception-caught
             del messages[user_turn + 1 :]
             if answer.content:
                 await answer.remove()
@@ -132,7 +132,7 @@ async def main(message: cl.Message):
             chat["messages"].append({"role": "user", "content": message.content})
             answer = await run_turn(chat)
             await answer.send()
-    except Exception as e:
+    except Exception as e:  # pylint: disable=broad-exception-caught
         await cl.Message(content=f"Error: {e}").send()
 
 
