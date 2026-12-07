@@ -13,8 +13,9 @@ def test_bash_blocks_skips_other_languages():
 
 
 def test_placeholders_are_not_read_as_redirections():
-    assert problems("curl -sk '<TARGET>/login' -o /dev/null -w '%{http_code}'") == []
-    assert problems("nc -zv <TARGET> <PORT>") == []
+    assert problems("curl -sk '<URL>/login' -o /dev/null -w '%{http_code}'") == []
+    assert problems("nc -zv <HOST> <PORT>") == []
+    assert problems("openssl s_client -connect <HOST>:<PORT> </dev/null") == []
 
 
 def test_syntax_error_is_reported():

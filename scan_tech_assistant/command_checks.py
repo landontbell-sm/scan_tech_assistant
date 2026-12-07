@@ -6,7 +6,11 @@ import subprocess
 
 BASH_BLOCK_REGEX = re.compile(r"```(?:bash|sh|shell|zsh)\n(.*?)```", re.DOTALL)
 # Stand-ins so the placeholders parse as words rather than as redirections
-PLACEHOLDERS = {"<TARGET>": "https://target.example:8443", "<PORT>": "8443"}
+PLACEHOLDERS = {
+    "<HOST>": "target.example",
+    "<PORT>": "8443",
+    "<URL>": "https://target.example:8443",
+}
 
 
 def bash_blocks(markdown: str) -> list[str]:

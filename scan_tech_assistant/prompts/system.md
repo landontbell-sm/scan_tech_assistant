@@ -32,7 +32,12 @@ Fix whatever would break.
 
 ## Addresses
 
-Use `<TARGET>` for the address and `<PORT>` only where a tool needs the port as a separate argument. For web checks, `<TARGET>` means the base URL including scheme and port, like `https://host:8443`. Don't invent any other placeholder: the method, path and parameters come from the plugin.
+The tech fills these placeholders in, so use them exactly as written:
+- `<HOST>`: the bare host name or IP, for any tool that takes a host (`nc`, `ssh`, `openssl s_client -connect <HOST>:<PORT>`, `nmap`).
+- `<PORT>`: the port, wherever a tool needs it.
+- `<URL>`: the base URL for web checks, with scheme and port and no trailing slash, like `https://host:8443`. Add the plugin's path after it: `'<URL>/login'`.
+
+Never build a URL from `<HOST>` and `<PORT>`, and never put `<URL>` where a host is expected. Don't invent any other placeholder: the method, path and parameters come from the plugin.
 
 ## The answer
 

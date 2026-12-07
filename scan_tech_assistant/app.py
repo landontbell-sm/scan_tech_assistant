@@ -131,8 +131,8 @@ def replay(history: list[dict]) -> tuple[str | None, list, str]:
     """
     Rebuilds the plugin ID, Claude transcript and model from the chat on screen, so a chat
     reopened from the history sidebar picks up where it left off. Claude's answer is the last
-    untitled message of a turn; titled ones are steps, checks or errors, and turns without an
-    answer are skipped, the same way a failed turn is dropped.
+    untitled message of a turn; titled ones are steps, checks or errors. Only a finished turn
+    ends with the quick replies, so failed turns and ones the tech stopped are skipped.
     """
     turns = []
     for message in history:
@@ -144,7 +144,7 @@ def replay(history: list[dict]) -> tuple[str | None, list, str]:
     plugin_id, messages = None, []
     for user, replies in turns:
         answers = [text_of(m) for m in replies if not title_of(m)]
-        if not answers:
+        if not answers or not replies[-1].get("options"):
             continue
         if plugin_id is None:
             plugin_id = plugin_of(user)
@@ -332,6 +332,13 @@ def log_feedback(data: gr.LikeData, history: list[dict], request: gr.Request):
         log.write(json.dumps(entry) + "\n")
 
 
+class ChatInterface(gr.ChatInterface):
+    """Keeps the message box's placeholder, which Gradio clears on every send."""
+
+    def _clear_and_save_textbox(self, message):
+        return gr.Textbox("", interactive=False), message
+
+
 PANEL_PLACEHOLDER = "Plugin details show here once you look one up."
 
 with gr.Blocks(title="Scan Agent", fill_height=True) as demo:
@@ -343,18 +350,14 @@ with gr.Blocks(title="Scan Agent", fill_height=True) as demo:
             "**Fill in commands** · stays in this browser, never sent to the server"
         )
         with gr.Row():
-            gr.Textbox(
-                label="Target",
-                placeholder="https://host:8443",
-                elem_id="target",
-                scale=3,
-            )
+            gr.Textbox(label="Host", placeholder="host or IP", elem_id="host", scale=3)
             gr.Textbox(label="Port", placeholder="443", elem_id="port", scale=1)
+        gr.Textbox(label="URL", placeholder="https://HOST:PORT", elem_id="url")
         with gr.Accordion("Your setup", open=True):
             terminal = gr.Radio(TERMINALS, label="Terminal")
             tools = gr.CheckboxGroup(EXTRA_TOOLS, label="Also installed")
 
-    chat = gr.ChatInterface(
+    chat = ChatInterface(
         respond,
         chatbot=gr.Chatbot(
             placeholder=render("templates/welcome.md"),
