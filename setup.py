@@ -22,7 +22,7 @@ setup(
     name="scan_tech_assistant",
     author="Landon Bell",
     author_email="it_engineering@securitymetrics.com",
-    description="A Chainlit chat app that helps scan technicians validate disputed Nessus findings.",
+    description="A Gradio chat app that helps scan technicians validate disputed Nessus findings.",
     long_description=readme(),
     long_description_content_type="text/markdown",
     version="1.0.0",

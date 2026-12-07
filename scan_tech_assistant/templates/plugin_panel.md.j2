@@ -1,0 +1,36 @@
+### {{ plugin.name or "Plugin " ~ plugin_id }}
+
+[Plugin {{ plugin_id }}](https://www.tenable.com/plugins/nessus/{{ plugin_id }}){% if plugin.risk_factor %} · Risk: **{{ plugin.risk_factor }}**{% endif %}{% if plugin.cvss %} · CVSS {{ plugin.cvss }}{% endif %}
+
+{% if plugin.family %}{{ plugin.family }}{% endif %}{% if plugin.family and plugin.plugin_type %} · {% endif %}{% if plugin.plugin_type %}{{ plugin.plugin_type }} check{% endif %}
+{% if plugin.plugin_type == "local" %}
+
+**Local check:** it needs credentials, so it can't be reproduced over the network.
+{% endif %}
+{% if plugin.synopsis %}
+
+**Synopsis:** {{ plugin.synopsis }}
+{% endif %}
+{% if plugin.description %}
+
+{{ plugin.description }}
+{% endif %}
+{% if plugin.solution %}
+
+**Solution:** {{ plugin.solution }}
+{% endif %}
+{% if plugin.cves %}
+
+**CVEs:** {% for cve in plugin.cves[:10] %}[{{ cve }}](https://nvd.nist.gov/vuln/detail/{{ cve }}){% if not loop.last %}, {% endif %}{% endfor %}{% if plugin.cves|length > 10 %} and {{ plugin.cves|length - 10 }} more{% endif %}
+{% endif %}
+{% if plugin.see_also %}
+
+**See also**
+{% for url in plugin.see_also %}
+- <{{ url }}>
+{% endfor %}
+{% endif %}
+{% if plugin.dependencies %}
+
+**Depends on:** {% for dep in plugin.dependencies %}`{{ dep }}`{% if not loop.last %}, {% endif %}{% endfor %}
+{% endif %}

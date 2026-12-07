@@ -10,11 +10,13 @@ SCRIPT_NAME_REGEX = re.compile(
 )
 # Older plugins assign the name first: name["english"] = "..."; script_name(english:name["english"]);
 NAME_VAR_REGEX = re.compile(r'\bname\[\s*["\']english["\']\s*\]\s*=\s*"([^"]*)"')
-SCRIPT_FAMILY_REGEX = re.compile(r'script_family\(\s*english\s*:\s*"([^"]*)"')
-CVE_ID_ARGS_REGEX = re.compile(r"script_cve_id\((.*?)\)", re.DOTALL)
-QUOTED_STRING_REGEX = re.compile(r'"([^"]*)"')
 ATTRIBUTE_TEMPLATE = r'script_set_attribute\(\s*attribute\s*:\s*"{name}"\s*,\s*value\s*:\s*"([^"]*)"\s*\)\s*;'
 PLUGIN_ID_RE = re.compile(r"^\s*(\d+)\s*$")
+SCRIPT_FAMILY_REGEX = re.compile(r'script_family\(\s*(?:\w+\s*:\s*)?"([^"]*)"')
+SCRIPT_CVE_REGEX = re.compile(r"script_cve_id\(([^)]*)\)")
+SCRIPT_DEPENDENCIES_REGEX = re.compile(r"script_dependencies\(([^)]*)\)")
+CVE_REGEX = re.compile(r"CVE-\d{4}-\d{4,}")
+QUOTED_REGEX = re.compile(r'"([^"]+)"')
 
 
 @dataclass
@@ -22,11 +24,16 @@ class PluginDetails:
     """The plugin metadata shown in the UI summary."""
 
     name: str | None = None
-    family: str | None = None
-    cves: list[str] = field(default_factory=list)
+    risk_factor: str | None = None
     synopsis: str | None = None
     description: str | None = None
     solution: str | None = None
+    family: str | None = None
+    plugin_type: str | None = None
+    cvss: str | None = None
+    cves: list[str] = field(default_factory=list)
+    see_also: list[str] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
 
 
 def parse_name(content: str) -> str | None:
@@ -56,24 +63,33 @@ def parse_attribute(content: str, name: str) -> str | None:
 
 
 def parse_family(content: str) -> str | None:
-    """Parses the English script_family from the given NASL content."""
+    """Parses the script_family, such as "Misc." or "Web Servers"."""
     match = SCRIPT_FAMILY_REGEX.search(content)
     return match.group(1) if match else None
 
 
-def parse_cves(content: str) -> list[str]:
-    """Parses the CVE IDs from the given NASL content."""
-    match = CVE_ID_ARGS_REGEX.search(content)
-    return QUOTED_STRING_REGEX.findall(match.group(1)) if match else []
+def parse_calls(regex: re.Pattern, item: re.Pattern, content: str) -> list[str]:
+    """Returns every `item` match inside the arguments of every call `regex` finds."""
+    return [x for args in regex.findall(content) for x in item.findall(args)]
 
 
 def parse(content: str) -> PluginDetails:
     """Parses the given NASL content and returns a PluginDetails object."""
     return PluginDetails(
         name=parse_name(content),
-        family=parse_family(content),
-        cves=parse_cves(content),
+        risk_factor=parse_attribute(content, "risk_factor"),
         synopsis=parse_attribute(content, "synopsis"),
         description=parse_attribute(content, "description"),
         solution=parse_attribute(content, "solution"),
+        family=parse_family(content),
+        plugin_type=parse_attribute(content, "plugin_type"),
+        cvss=parse_attribute(content, "cvss3_base_score")
+        or parse_attribute(content, "cvss_base_score"),
+        cves=list(dict.fromkeys(parse_calls(SCRIPT_CVE_REGEX, CVE_REGEX, content))),
+        see_also=[
+            url
+            for value in parse_attributes(content, "see_also")
+            for url in value.split()
+        ],
+        dependencies=parse_calls(SCRIPT_DEPENDENCIES_REGEX, QUOTED_REGEX, content),
     )

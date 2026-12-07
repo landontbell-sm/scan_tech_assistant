@@ -2,5 +2,6 @@ __pycache__
 .env
 /venv
 CLAUDE.md
-.chainlit
-.files
+.gradio
+feedback.jsonl
+**/plugin_index.json

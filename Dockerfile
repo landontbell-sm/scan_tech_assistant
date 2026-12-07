@@ -1,5 +1,6 @@
 FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1
+ENV GRADIO_ANALYTICS_ENABLED=False
 # Resolve scan_tech_assistant imports to the source tree (where the prompts, templates and plugin_index.json live)
 ENV PYTHONPATH=/app
 
@@ -9,6 +10,7 @@ WORKDIR /app
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ripgrep \
+    shellcheck \
     tar && \
     rm -rf /var/lib/apt/lists/*
 
@@ -31,6 +33,8 @@ RUN python -m scan_tech_assistant.build_index
 COPY scan_tech_assistant/ scan_tech_assistant/
 
 WORKDIR /app/scan_tech_assistant
+ENV FEEDBACK_LOG=/data/feedback.jsonl
+VOLUME /data
 EXPOSE 8000
 
-CMD ["chainlit", "run", "app.py", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "app.py"]
