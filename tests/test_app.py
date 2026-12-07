@@ -77,16 +77,6 @@ def test_replay_keeps_the_fallback_model(app):
     assert app.replay(history)[2] == app.FALLBACK_MODEL
 
 
-def test_with_setup_adds_a_block_after_the_cached_prompt(app):
-    turn = app.with_setup(app.plugin_prompt("70658"), "Linux (bash)", ["nmap"])
-    assert "cache_control" in turn["content"][0]
-    assert turn["content"][1]["text"] == (
-        "<setup>Terminal: Linux (bash). Extra tools: nmap.</setup>"
-    )
-    plain = {"role": "user", "content": "hi"}
-    assert app.with_setup(plain, None, []) is plain
-
-
 def test_target_boxes_are_never_sent_to_the_server(app):
     config = app.demo.get_config_file()
     boxes = {
@@ -108,3 +98,9 @@ def test_rated_turn_finds_the_answer_not_the_thought_step(app):
         user("next"),
     ]
     assert app.rated_turn(history, 1) == ("70658", "Run nmap.")
+
+
+def test_saved_chats_are_titled_by_plugin_name(app):
+    title = app.chat._generate_chat_title
+    assert title([user("70658"), reply("Run nmap.")]) == "SSH Server CBC Mode Ciphers Enabled"
+    assert title([user("hello")]) == "hello"

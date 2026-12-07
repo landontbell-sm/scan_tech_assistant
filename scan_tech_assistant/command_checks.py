@@ -39,18 +39,26 @@ def problems(command: str) -> list[str]:
     return [line.removeprefix("-:") for line in lint.stdout.splitlines()]
 
 
-def check_commands(markdown: str) -> tuple[str, str] | None:
-    """Checks every bash block in an answer. Returns a title and details, or None."""
+def first_line(command: str, width: int = 60) -> str:
+    """The command's first line, shortened to fit a list item and safe in a code span."""
+    line = (command.strip().splitlines() or [""])[0].replace("`", "'")
+    return line if len(line) <= width else line[: width - 3] + "..."
+
+
+def check_commands(markdown: str) -> tuple[str, str, bool] | None:
+    """Checks every bash block in an answer. Returns a title, details and whether all passed."""
     blocks = bash_blocks(markdown)
     if not blocks:
         return None
-    found = {i: problems(block) for i, block in enumerate(blocks, 1)}
-    found = {i: p for i, p in found.items() if p}
-    if not found:
-        return f"Checks: all {len(blocks)} commands passed", ""
-    details = "\n".join(
-        f"- Command {i}: `{p}`"
-        for i, block_problems in found.items()
-        for p in block_problems
-    )
-    return f"Checks: {len(found)} of {len(blocks)} commands have issues", details
+    tools = "`bash -n` and shellcheck" if shutil.which("shellcheck") else "`bash -n`"
+    lines = [f"Checked with {tools}:"]
+    failed = 0
+    for i, block in enumerate(blocks, 1):
+        found = problems(block)
+        failed += bool(found)
+        lines.append(f"- {'✗' if found else '✓'} Command {i}: `{first_line(block)}`")
+        lines += [f"  - `{p}`" for p in found]
+    if not failed:
+        return f"Checks: all {len(blocks)} commands passed", "\n".join(lines), True
+    title = f"Checks: {failed} of {len(blocks)} commands have issues"
+    return title, "\n".join(lines), False

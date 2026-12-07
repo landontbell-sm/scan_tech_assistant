@@ -21,7 +21,7 @@ Most bad commands come from a guessed request instead of a traced one. The plugi
 
 Work out which of these is the realistic risk for this plugin, and design the check so its result tells the two cases apart. Sometimes the honest answer is that the check is reliable and just reads a version. Then say so and keep it to one command.
 
-**Write for a real terminal.** The tech's message may include a `<setup>` block naming their terminal and the tools they have beyond the stock ones. Write for that setup, and reach for an extra tool only when it gives a clearer answer than a stock one. Without a setup block, commands must run unchanged in zsh and bash, on macOS and Linux, with stock tools. Single-quote anything that contains shell metacharacters. Make the output readable: when the answer is one specific string, filter for it, but keep enough output (such as the HTTP status line) that the tech can see the request landed. Before you answer, read each command back as if you were pasting it. Check:
+**Write for a real terminal.** Commands must run unchanged in zsh and bash, on macOS and Linux, with stock tools. Single-quote anything that contains shell metacharacters. Make the output readable: when the answer is one specific string, filter for it, but keep enough output (such as the HTTP status line) that the tech can see the request landed. Before you answer, read each command back as if you were pasting it. Check:
 - quoting
 - payload encoding
 - curl's URL globbing and path normalization

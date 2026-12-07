@@ -1,6 +1,8 @@
 """Entry point for Scan Tech Assistant App"""
 
 import asyncio
+import base64
+import functools
 import json
 import os
 from datetime import datetime, timezone
@@ -8,6 +10,7 @@ import gradio as gr
 from anthropic import AsyncAnthropic
 from anthropic.types import WebFetchTool20260209Param
 from gradio import ChatMessage
+from gradio.utils import get_icon_path
 from jinja2 import Environment, FileSystemLoader
 from scan_tech_assistant.build_index import find_plugin
 from scan_tech_assistant.command_checks import check_commands
@@ -22,6 +25,12 @@ with open("prompts/system.md", encoding="utf-8") as f:
     SYSTEM_PROMPT = f.read()
 with open("public/fill_placeholders.js", encoding="utf-8") as f:
     FILL_PLACEHOLDERS_JS = f.read()
+with open("public/info_panel.js", encoding="utf-8") as f:
+    INFO_PANEL_JS = f.read()
+with open("public/style.css", encoding="utf-8") as f:
+    CSS = f.read()
+with open("public/logo_mark.png", "rb") as f:
+    LOGO = base64.b64encode(f.read()).decode()
 templates = Environment(loader=FileSystemLoader("."))
 WEB_FETCH: WebFetchTool20260209Param = {
     "type": "web_fetch_20260209",
@@ -29,8 +38,6 @@ WEB_FETCH: WebFetchTool20260209Param = {
     "max_uses": 3,
     "max_content_tokens": 4000,
 }
-TERMINALS = ["macOS (zsh)", "Linux (bash)"]
-EXTRA_TOOLS = ["nmap", "testssl.sh", "sslscan", "ssh-audit"]
 QUICK_REPLIES = [
     {"label": "Next check", "value": "That worked. What should I run next?"},
     {
@@ -73,6 +80,12 @@ def read_plugin(plugin_id: str) -> tuple[str, str]:
         return path, f.read()
 
 
+@functools.lru_cache
+def plugin_name(plugin_id: str) -> str | None:
+    """The plugin's name, as parsed from its NASL source."""
+    return parse(read_plugin(plugin_id)[1]).name
+
+
 def plugin_prompt(plugin_id: str) -> dict:
     """The first user turn: the plugin's source and the request to verify it."""
     path, source = read_plugin(plugin_id)
@@ -87,23 +100,6 @@ def plugin_prompt(plugin_id: str) -> dict:
         "content": [
             {"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}
         ],
-    }
-
-
-def with_setup(message: dict, terminal: str | None, tools: list[str]) -> dict:
-    """
-    Adds the tech's setup to a user turn, after any cached block. Only the latest turn
-    carries it, so a changed setup applies from then on.
-    """
-    if not terminal and not tools:
-        return message
-    content = message["content"]
-    if isinstance(content, str):
-        content = [{"type": "text", "text": content}]
-    setup = f"Terminal: {terminal or 'not given'}. Extra tools: {', '.join(tools) or 'none'}."
-    return {
-        **message,
-        "content": [*content, {"type": "text", "text": f"<setup>{setup}</setup>"}],
     }
 
 
@@ -227,9 +223,9 @@ async def stream_turn(model: str, messages: list):
     step.metadata = {"title": title, "status": "done"}
     final = view()
     if checks := await asyncio.to_thread(check_commands, answer.content):
-        title, details = checks
+        title, details, passed = checks
         # A collapsed step when everything passed; left open when there's something to read
-        status = {"status": "done"} if not details else {}
+        status = {"status": "done"} if passed else {}
         final.append(ChatMessage(content=details, metadata={"title": title, **status}))
     # Gradio shows reply buttons only under the turn's last message
     final[-1].options = QUICK_REPLIES
@@ -248,9 +244,7 @@ async def run_turn(model: str, messages: list):
             yield view
 
 
-async def respond(
-    message: str, history: list[dict], terminal: str | None, tools: list[str]
-):
+async def respond(message: str, history: list[dict]):
     """The first message picks the plugin; later ones are follow-up questions about it."""
     plugin_id, messages, model = replay(history)
     try:
@@ -261,8 +255,7 @@ async def respond(
             elif not plugin_of(message):
                 yield f"Plugin ID {match.group(1)} not found."
             else:
-                first = with_setup(plugin_prompt(match.group(1)), terminal, tools)
-                async for view in run_turn(model, [first]):
+                async for view in run_turn(model, [plugin_prompt(match.group(1))]):
                     yield view
         elif plugin_of(message):
             yield (
@@ -270,7 +263,7 @@ async def respond(
                 "Start a new chat to look up another plugin."
             )
         else:
-            turn = with_setup({"role": "user", "content": message}, terminal, tools)
+            turn = {"role": "user", "content": message}
             async for view in run_turn(model, [*messages, turn]):
                 yield view
     except Exception as e:  # pylint: disable=broad-exception-caught
@@ -333,49 +326,105 @@ def log_feedback(data: gr.LikeData, history: list[dict], request: gr.Request):
 
 
 class ChatInterface(gr.ChatInterface):
-    """Keeps the message box's placeholder, which Gradio clears on every send."""
+    """Gradio's chat with its history in a collapsible sidebar, titled by plugin name."""
+
+    def _render_history_area(self):
+        with gr.Sidebar(position="left", width=260, elem_id="history-sidebar"):
+            self.new_chat_button = gr.Button(
+                "New chat",
+                size="sm",
+                icon=get_icon_path("plus.svg"),
+                elem_id="new-chat",
+            )
+            gr.HTML('<div class="section-label">Recent chats</div>')
+            self.chat_history_dataset = gr.Dataset(
+                components=[gr.Textbox(visible=False)],
+                show_label=False,
+                layout="table",
+                type="index",
+                elem_id="history",
+            )
+
+    def _generate_chat_title(self, conversation):
+        plugin_id = chat_plugin(conversation)
+        name = plugin_id and plugin_name(plugin_id)
+        return name or super()._generate_chat_title(conversation)
 
     def _clear_and_save_textbox(self, message):
+        # Gradio's version also clears the box's placeholder, which it never puts back
         return gr.Textbox("", interactive=False), message
 
 
-PANEL_PLACEHOLDER = "Plugin details show here once you look one up."
+PANEL_PLACEHOLDER = (
+    '<div class="empty-state">Enter a plugin ID to see its details and NASL source here.</div>'
+)
+HEADER = f"""
+<header class="app-header">
+  <img src="data:image/png;base64,{LOGO}" alt="SecurityMetrics">
+  <h1>Scan Tech Assistant</h1>
+  <button id="info-toggle" type="button" aria-expanded="true">Plugin details</button>
+</header>
+"""
+# SecurityMetrics blue (#1670EA) as the 500 shade
+BRAND = gr.themes.Color(
+    c50="#eef5fe",
+    c100="#d9e8fd",
+    c200="#b5d2fb",
+    c300="#84b4f7",
+    c400="#4f91f1",
+    c500="#1670ea",
+    c600="#125dc4",
+    c700="#0f4b9e",
+    c800="#0d3d80",
+    c900="#0b3369",
+    c950="#071f42",
+    name="brand",
+)
 
-with gr.Blocks(title="Scan Agent", fill_height=True) as demo:
-    with gr.Sidebar(position="right", width=380):
-        panel = gr.Markdown(PANEL_PLACEHOLDER)
-        with gr.Accordion(visible=False, open=False) as source_box:
-            source_code = gr.Code(language="c", interactive=False, max_lines=40)
-        gr.Markdown(
-            "**Fill in commands** · stays in this browser, never sent to the server"
-        )
-        with gr.Row():
-            gr.Textbox(label="Host", placeholder="host or IP", elem_id="host", scale=3)
-            gr.Textbox(label="Port", placeholder="443", elem_id="port", scale=1)
-        gr.Textbox(label="URL", placeholder="https://HOST:PORT", elem_id="url")
-        with gr.Accordion("Your setup", open=True):
-            terminal = gr.Radio(TERMINALS, label="Terminal")
-            tools = gr.CheckboxGroup(EXTRA_TOOLS, label="Also installed")
-
-    chat = ChatInterface(
-        respond,
-        chatbot=gr.Chatbot(
-            placeholder=render("templates/welcome.md"),
-            show_label=False,
-            height="75vh",
-            feedback_options=FEEDBACK_OPTIONS,
-            elem_id="chat",
-        ),
-        textbox=gr.Textbox(
-            placeholder="Plugin ID, command output, or a question", elem_id="message"
-        ),
-        additional_inputs=[terminal, tools],
-        title="Scan Agent",
-        save_history=True,
-        editable=True,
-        concurrency_limit=None,
-        analytics_enabled=False,
-    )
+with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) as demo:
+    gr.HTML(HEADER, elem_id="header")
+    with gr.Row(scale=1, equal_height=True, elem_id="main"):
+        with gr.Column(scale=1, min_width=0, elem_id="chat-column"):
+            chat = ChatInterface(
+                respond,
+                chatbot=gr.Chatbot(
+                    placeholder=render("templates/welcome.md"),
+                    show_label=False,
+                    scale=1,
+                    feedback_options=FEEDBACK_OPTIONS,
+                    elem_id="chat",
+                ),
+                textbox=gr.Textbox(
+                    placeholder="Plugin ID, command output, or a question",
+                    elem_id="message",
+                ),
+                save_history=True,
+                editable=True,
+                concurrency_limit=None,
+                analytics_enabled=False,
+            )
+        # Dragged in the browser to resize the panel (see info_panel.js)
+        gr.HTML("", elem_id="info-handle")
+        with gr.Column(scale=0, min_width=0, elem_id="info"):
+            gr.HTML('<div class="section-label">Plugin</div>')
+            panel = gr.Markdown(PANEL_PLACEHOLDER)
+            with gr.Accordion(visible=False, open=False) as source_box:
+                source_code = gr.Code(language="c", interactive=False, max_lines=40)
+            gr.HTML(
+                '<div class="section-label">Target</div><p class="hint">Fills in '
+                "<code>&lt;HOST&gt;</code>, <code>&lt;PORT&gt;</code> and "
+                "<code>&lt;URL&gt;</code> in commands. Stays in this browser and is "
+                "never sent to the server.</p>"
+            )
+            with gr.Group():
+                with gr.Row():
+                    gr.Textbox(
+                        label="Host", placeholder="host or IP", elem_id="host", scale=3
+                    )
+                    gr.Textbox(
+                        label="Port", placeholder="443", elem_id="port", scale=1
+                    )
+                gr.Textbox(label="URL", placeholder="https://HOST:PORT", elem_id="url")
 
     shown_plugin = gr.State(None)
     chat.chatbot.change(
@@ -386,24 +435,15 @@ with gr.Blocks(title="Scan Agent", fill_height=True) as demo:
     )
     chat.chatbot.like(log_feedback, chat.chatbot, None)
 
-    # The setup is remembered in the browser between visits
-    saved_setup = gr.BrowserState({"terminal": None, "tools": []})
-    demo.load(lambda s: (s["terminal"], s["tools"]), saved_setup, [terminal, tools])
-    gr.on(
-        [terminal.change, tools.change],
-        lambda t, x: {"terminal": t, "tools": x},
-        [terminal, tools],
-        saved_setup,
-    )
     demo.load(None, js=FILL_PLACEHOLDERS_JS)
+    demo.load(None, js=INFO_PANEL_JS)
 
 if __name__ == "__main__":
     demo.launch(
         server_name="0.0.0.0",
         server_port=8000,
         favicon_path="public/favicon.png",
-        footer_links=["settings"],
-        theme=gr.themes.Default(
-            primary_hue="blue", font=gr.themes.GoogleFont("Roboto")
-        ),
+        css=CSS,
+        footer_links=[],
+        theme=gr.themes.Default(primary_hue=BRAND, font=gr.themes.GoogleFont("Roboto")),
     )

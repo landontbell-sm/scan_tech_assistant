@@ -30,7 +30,16 @@ def test_shellcheck_warnings_are_reported():
 
 def test_check_commands_summary():
     assert check_commands("no commands here") is None
-    assert check_commands(block("echo ok")) == ("Checks: all 1 commands passed", "")
-    title, details = check_commands(block("echo ok") + block("if true; then"))
-    assert title == "Checks: 1 of 2 commands have issues"
-    assert details.startswith("- Command 2:")
+    title, details, passed = check_commands(block("echo ok"))
+    assert (title, passed) == ("Checks: all 1 commands passed", True)
+    assert "- ✓ Command 1: `echo ok`" in details
+    title, details, passed = check_commands(block("echo ok") + block("if true; then"))
+    assert (title, passed) == ("Checks: 1 of 2 commands have issues", False)
+    assert "- ✗ Command 2: `if true; then`" in details
+    assert "\n  - `" in details  # the problem, under its command
+
+
+def test_check_details_shorten_long_commands():
+    _, details, _ = check_commands(block("echo " + "a" * 100))
+    assert "`echo aaa" in details and "...`" in details
+    assert check_commands("```bash\n```")[2]  # an empty block doesn't break the list
