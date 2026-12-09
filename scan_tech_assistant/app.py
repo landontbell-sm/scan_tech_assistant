@@ -27,8 +27,6 @@ with open("public/fill_placeholders.js", encoding="utf-8") as f:
     FILL_PLACEHOLDERS_JS = f.read()
 with open("public/info_panel.js", encoding="utf-8") as f:
     INFO_PANEL_JS = f.read()
-with open("public/style.css", encoding="utf-8") as f:
-    CSS = f.read()
 with open("public/logo_mark.png", "rb") as f:
     LOGO = base64.b64encode(f.read()).decode()
 templates = Environment(loader=FileSystemLoader("."))
@@ -403,8 +401,11 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
                 concurrency_limit=None,
                 analytics_enabled=False,
             )
-        # Dragged in the browser to resize the panel (see info_panel.js)
-        gr.HTML("", elem_id="info-handle")
+        gr.HTML(
+            html_template='<button type="button" class="info-tab"></button>',
+            js_on_load=INFO_PANEL_JS,
+            elem_id="info-handle",
+        )
         with gr.Column(scale=0, min_width=0, elem_id="info"):
             gr.HTML('<div class="section-label">Plugin</div>')
             panel = gr.Markdown(PANEL_PLACEHOLDER)
@@ -432,18 +433,19 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
         [chat.chatbot, shown_plugin],
         [panel, source_box, source_code, shown_plugin],
         trigger_mode="always_last",
+        # It runs on every streamed chunk; a loading overlay each time made the page jump
+        show_progress="hidden",
     )
     chat.chatbot.like(log_feedback, chat.chatbot, None)
 
-    demo.load(None, js=FILL_PLACEHOLDERS_JS)
-    demo.load(None, js=INFO_PANEL_JS)
-
 if __name__ == "__main__":
     demo.launch(
+        share=True,
         server_name="0.0.0.0",
         server_port=8000,
         favicon_path="public/favicon.png",
-        css=CSS,
+        css_paths="public/style.css",
+        js=FILL_PLACEHOLDERS_JS,
         footer_links=[],
         theme=gr.themes.Default(primary_hue=BRAND, font=gr.themes.GoogleFont("Roboto")),
     )

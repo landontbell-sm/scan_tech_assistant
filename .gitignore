@@ -5,3 +5,4 @@ CLAUDE.md
 .gradio
 feedback.jsonl
 **/plugin_index.json
+.chainlit/translations

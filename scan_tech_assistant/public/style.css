@@ -13,41 +13,46 @@
 #history-sidebar .section-label {
   margin-top: var(--size-3);
 }
-#history {
+/* No frame around the list; each chat gets its own light border instead */
+#history,
+#history .table-wrap,
+#history-sidebar .generating {
   padding: 0;
-  border: none;
+  border: none !important;
   background: none;
-}
-#history .table-wrap {
-  border: none;
-  background: none;
+  box-shadow: none;
 }
 #history table {
   width: 100%;
   table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 var(--size-1-5);
 }
 #history .tr-head {
   display: none;
 }
 #history .tr-body {
   border: none;
-  border-radius: var(--radius-md);
   background: none;
 }
-#history .tr-body:hover {
-  background: var(--background-fill-primary);
-}
-#history td,
-#history td * {
-  padding: var(--size-2) var(--size-2);
+#history .tr-body td {
+  padding: var(--size-2) var(--size-3);
   overflow: hidden;
+  border: 1px solid var(--border-color-primary);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#history .tr-body:hover td {
+  background: var(--background-fill-primary);
+}
 #history td * {
-  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Page header in SecurityMetrics blue */
@@ -162,29 +167,84 @@
   color: var(--body-text-color-subdued);
   font-size: var(--text-sm);
 }
-/* The drag handle: the gap between chat and panel, showing a line while hovered */
+/* The drag handle: the gap between chat and panel, showing a thin line while hovered */
 #info-handle {
   flex: 0 0 var(--size-3) !important;
   min-width: 0 !important;
   min-height: 0;
   padding: 0;
-  border: none;
+  /* Gradio sets border-style inline, so the width has to be zero, not the style none */
+  border-width: 0 !important;
   align-self: stretch;
   cursor: col-resize;
   background: none;
 }
 #info-handle:hover,
 body.resizing #info-handle {
-  background: linear-gradient(var(--color-accent), var(--color-accent)) center / 3px 100%
-    no-repeat;
+  background: linear-gradient(var(--border-color-primary), var(--border-color-primary)) center /
+    1px 100% no-repeat;
 }
-#main.info-closed > #info,
-#main.info-closed > #info-handle {
+#main.info-closed > #info {
   display: none !important;
+}
+
+/* Tab on the handle that closes the panel, and pulls it back out once it's closed */
+#info-handle {
+  position: relative;
+  overflow: visible;
+}
+.info-tab {
+  display: flex;
+  position: absolute;
+  top: var(--size-4);
+  left: 50%;
+  z-index: 1;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-7);
+  height: var(--size-8);
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-color-primary);
+  border-radius: var(--radius-md);
+  background: var(--background-fill-secondary);
+  color: var(--body-text-color);
+  cursor: pointer;
+}
+.info-tab:hover {
+  border-color: var(--border-color-accent);
+}
+.info-tab:focus:not(:focus-visible) {
+  outline: none;
+}
+.info-tab::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  transform: rotate(45deg);
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+#main.info-closed .info-tab::before {
+  margin: 0 -3px 0 0;
+  transform: rotate(-135deg);
+}
+#main.info-closed > #info-handle {
+  cursor: default;
+}
+#main.info-closed > #info-handle:hover {
+  background: none;
 }
 body.resizing {
   cursor: col-resize;
   user-select: none;
+}
+
+/* Gradio's streaming highlight is a thick pulsing accent border; keep the normal one */
+.generating {
+  border: 1px solid var(--border-color-primary) !important;
+  animation: none !important;
 }
 
 /* Small screens: the panel goes below the chat */
