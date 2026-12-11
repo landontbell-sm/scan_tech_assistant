@@ -5,12 +5,8 @@ import shutil
 import subprocess
 
 BASH_BLOCK_REGEX = re.compile(r"```(?:bash|sh|shell|zsh)\n(.*?)```", re.DOTALL)
-# Stand-ins so the placeholders parse as words rather than as redirections
-PLACEHOLDERS = {
-    "<HOST>": "target.example",
-    "<PORT>": "8443",
-    "<URL>": "https://target.example:8443",
-}
+# <HOST>, <PORT>, <URL> or any other placeholder the tech fills in, like <USER>
+PLACEHOLDER_REGEX = re.compile(r"<[A-Z][A-Z0-9_]*>")
 
 
 def bash_blocks(markdown: str) -> list[str]:
@@ -20,8 +16,8 @@ def bash_blocks(markdown: str) -> list[str]:
 
 def problems(command: str) -> list[str]:
     """Returns bash syntax errors, or else shellcheck warnings, for one command block."""
-    for placeholder, value in PLACEHOLDERS.items():
-        command = command.replace(placeholder, value)
+    # A word, so a placeholder doesn't parse as a redirection
+    command = PLACEHOLDER_REGEX.sub("placeholder", command)
     syntax = subprocess.run(
         ["bash", "-n"], input=command, capture_output=True, text=True, check=False
     )
@@ -54,7 +50,8 @@ def check_commands(markdown: str) -> tuple[str, str, bool] | None:
     lines = [f"Checked with {tools}:"]
     failed = 0
     for i, block in enumerate(blocks, 1):
-        found = problems(block)
+        # bash quotes `like this', which would end the code span early
+        found = [p.replace("`", "'") for p in problems(block)]
         failed += bool(found)
         lines.append(f"- {'✗' if found else '✓'} Command {i}: `{first_line(block)}`")
         lines += [f"  - `{p}`" for p in found]

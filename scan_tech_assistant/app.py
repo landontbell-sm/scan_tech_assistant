@@ -3,7 +3,7 @@
 from pathlib import Path
 import gradio as gr
 from gradio.utils import get_icon_path
-from scan_tech_assistant.chat import KEEP_PANEL, PANEL_PLACEHOLDER, plugin_panel, respond
+from scan_tech_assistant.chat import KEEP_PANEL, PANEL_PLACEHOLDER, plugin_panel, replay, respond
 
 MESSAGE_PLACEHOLDER = "Plugin ID, CVE, command output, or a question"
 WELCOME = (Path(__file__).parent / "templates/welcome.md").read_text(encoding="utf-8")
@@ -38,12 +38,12 @@ THEME = gr.themes.Default(
 
 def settle_chat(history: list[dict]):
     """
-    Runs once the chat's value settles: a turn ends, or the chat is cleared. Empties the panel
-    with the chat, and puts back the message box's placeholder, which Gradio blanks while a
-    reply runs and never restores.
+    Runs once a turn ends. Empties the panel unless the chat has a plugin, as when the turn that
+    picked it failed, was stopped or was edited away. Puts the message box back as it is between
+    turns: Gradio blanks its placeholder while a reply runs, and leaves the stop button below up.
     """
-    return *(KEEP_PANEL if history else plugin_panel(None)), gr.Textbox(
-        placeholder=MESSAGE_PLACEHOLDER
+    return *(KEEP_PANEL if replay(history)[0] else plugin_panel(None)), gr.Textbox(
+        placeholder=MESSAGE_PLACEHOLDER, submit_btn=True, stop_btn=False
     )
 
 
@@ -78,9 +78,25 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
         api_visibility="private",
         show_progress="hidden",
     )
-    # ChatInterface shows its value in the chat, and settle_chat empties the panel
-    new_chat.click(  # pylint: disable=no-member
-        lambda: [], None, chat.chatbot_value, api_visibility="private"
+    # Gradio's stop button only shows for, and cancels, typed and retried replies; this adds
+    # replies to reply buttons and edits. Every reply runs ChatInterface's "_submit_fn".
+    replies = [fn.get_config() for fn in demo.fns.values() if fn.name == "_submit_fn"]
+    gr.on(
+        [chat.chatbot.option_select, chat.chatbot.edit],  # pylint: disable=no-member
+        lambda: gr.Textbox(submit_btn=False, stop_btn=True),
+        None,
+        chat.textbox,
+        queue=False,
+        api_visibility="private",
+    )
+    chat.textbox.stop(None, cancels=replies, api_visibility="private")  # pylint: disable=no-member
+    # Nothing is saved, so a fresh page is a new chat; leaving the page also stops a running
+    # reply, which clearing the chat would leave writing to it
+    gr.on(
+        [new_chat.click, chat.chatbot.clear],  # pylint: disable=no-member
+        None,
+        js="() => location.reload()",
+        api_visibility="private",
     )
 
 if __name__ == "__main__":  # pragma: no cover

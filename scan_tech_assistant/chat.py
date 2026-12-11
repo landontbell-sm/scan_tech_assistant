@@ -166,11 +166,13 @@ async def respond(message: str, history: list[dict]):
                 yield view, *panel
                 panel = KEEP_PANEL
         elif cve := CVE_RE.match(message):
-            yield cve_choice(cve.group(1).upper()), *KEEP_PANEL
+            # Reads every plugin that checks the CVE, which is thousands for some
+            yield await asyncio.to_thread(cve_choice, cve.group(1).upper()), *KEEP_PANEL
         elif match := PLUGIN_ID_RE.match(message):
             yield f"Plugin ID {match.group(1)} not found.", *KEEP_PANEL
         else:
             yield "Start with a Nessus plugin ID or a CVE from the scan report.", *KEEP_PANEL
     except Exception as e:  # pylint: disable=broad-exception-caught
-        # Replaces the failed turn so the next message picks up from the last good one
+        # Replaces the failed turn so the next message picks up from the last good one, and
+        # settle_chat empties the panel if this turn picked the plugin
         yield gr.ChatMessage(content="", metadata={"title": f"Error: {e}"}), *KEEP_PANEL

@@ -59,11 +59,22 @@ def test_page_builds():
     assert app.chat.chatbot.placeholder.startswith("## Verify a Nessus finding")
 
 
-def test_settle_chat_empties_the_panel_with_the_chat():
+def test_settle_chat_keeps_the_panel_only_with_a_plugin():
     panel, _, _, textbox = app.settle_chat([])
     assert panel == PANEL_PLACEHOLDER
-    assert textbox.placeholder == app.MESSAGE_PLACEHOLDER
-    assert app.settle_chat([user("70658")])[:3] == KEEP_PANEL
+    assert (textbox.placeholder, textbox.submit_btn, textbox.stop_btn) == (
+        app.MESSAGE_PLACEHOLDER, True, False
+    )
+    assert app.settle_chat([user("70658"), bot("", title="Error: overloaded")])[0] == PANEL_PLACEHOLDER
+    assert app.settle_chat([user("70658"), bot(ANSWER, options=QUICK_REPLIES)])[:3] == KEEP_PANEL
+
+
+def test_stop_cancels_every_reply():
+    """Typed, retried, reply-button and edited replies."""
+    replies = [fn for fn in app.demo.fns.values() if fn.name == "_submit_fn"]
+    stop = [fn for fn in app.demo.fns.values() if fn.cancels and fn.targets[0][1] == "stop"]
+    assert len(replies) == 4
+    assert {fn._id for fn in replies} <= {i for fn in stop for i in fn.cancels}  # pylint: disable=protected-access
 
 
 def test_plugin_panel():

@@ -20,6 +20,7 @@ def test_placeholders_are_not_read_as_redirections():
     assert problems("curl -sk '<URL>/login' -o /dev/null -w '%{http_code}'") == []
     assert problems("nc -zv <HOST> <PORT>") == []
     assert problems("openssl s_client -connect <HOST>:<PORT> </dev/null") == []
+    assert problems("ssh <USER>@<HOST> 'rpm -q openssl'") == []
 
 
 def test_syntax_error_is_reported():
@@ -56,6 +57,8 @@ def test_check_commands_summary():
     assert (title, passed) == ("Checks: 1 of 2 commands have issues", False)
     assert "- ✗ Command 2: `if true; then`" in details
     assert "\n  - `" in details  # the problem, under its command
+    _, details, _ = check_commands(block("echo ok; fi"))
+    assert "unexpected token 'fi'`" in details  # bash's `fi' quote doesn't end the code span
 
 
 def test_check_details_shorten_long_commands():

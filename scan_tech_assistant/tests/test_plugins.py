@@ -89,13 +89,12 @@ def test_index_plugins(tmp_path):
     shutil.copy(FIXTURES / "ssh_cbc.nasl", tmp_path)
     (tmp_path / "family").mkdir()
     shutil.copy(FIXTURES / "local_check.nasl", tmp_path / "family")
+    shutil.copy(FIXTURES / "local_check.nasl", tmp_path / "family" / "local_check_copy.nasl")
     (tmp_path / "helper.nasl").write_text("include('compat.inc');", encoding="utf-8")
     index = index_plugins(str(tmp_path))
-    assert index["plugins"] == {
-        "70658": str(tmp_path / "ssh_cbc.nasl"),
-        "10001": str(tmp_path / "family" / "local_check.nasl"),
-    }
-    assert sorted(index["cves"]["CVE-2008-5161"]) == ["10001", "70658"]
+    assert index["plugins"].keys() == {"70658", "10001"}
+    assert index["plugins"]["70658"] == str(tmp_path / "ssh_cbc.nasl")
+    assert sorted(index["cves"]["CVE-2008-5161"]) == ["10001", "70658"]  # the copy isn't listed again
 
 
 def test_load_index(tmp_path, monkeypatch):

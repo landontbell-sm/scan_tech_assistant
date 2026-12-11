@@ -120,7 +120,8 @@ def index_plugins(plugin_dir: str) -> dict:
     plugins, cves = {}, {}
     for path in Path(plugin_dir).rglob("*.nasl"):
         source = path.read_text(encoding="utf-8", errors="replace")
-        if match := SCRIPT_ID_REGEX.search(source):
+        # The first file with an ID wins, so a copy elsewhere doesn't list it twice for a CVE
+        if (match := SCRIPT_ID_REGEX.search(source)) and match.group(1) not in plugins:
             plugins[match.group(1)] = str(path)
             for cve in parse_cves(source):
                 cves.setdefault(cve, []).append(match.group(1))

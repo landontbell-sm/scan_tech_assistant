@@ -97,9 +97,10 @@ async def stream_turn(messages: list):  # pragma: no cover
         raise RuntimeError(
             f"Claude stopped without answering ({response.stop_reason}). Try again."
         )
+    fallback = any(i.type == "fallback_message" for i in response.usage.iterations or [])
     step.metadata = {
         "id": "thinking",
-        "title": "Thought" if response.model == MODEL else f"Thought ({response.model})",
+        "title": f"Thought ({response.model})" if fallback else "Thought",
         "status": "done",
         "duration": round(time.monotonic() - started, 1),
     }
