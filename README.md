@@ -43,6 +43,16 @@ ID. The app will look up the plugin's NASL source, summarize the finding,
 and walk through a testing procedure the tech can run by hand to validate
 the finding.
 
+## Testing
+
+The unit tests fake Claude's replies and the plugin index, so they need no API key or
+Nessus plugins:
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+python3 -m pytest --cov=scan_tech_assistant --cov-report=term-missing --cov-fail-under=100 --pyargs scan_tech_assistant.tests
+```
+
 ## Running behind nginx
 
 Gradio streams replies over server-sent events, so a reverse proxy must not buffer them, or

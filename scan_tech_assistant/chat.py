@@ -5,8 +5,8 @@ each message rebuilds Claude's transcript from the chat on screen.
 
 import asyncio
 import os
+from pathlib import Path
 import gradio as gr
-from gradio import ChatMessage
 from jinja2 import Environment, FileSystemLoader
 from scan_tech_assistant.claude import stream_turn
 from scan_tech_assistant.commands import check_commands
@@ -19,7 +19,7 @@ from scan_tech_assistant.plugins import (
     read_plugin,
 )
 
-templates = Environment(loader=FileSystemLoader("."))
+templates = Environment(loader=FileSystemLoader(Path(__file__).parent))
 PANEL_PLACEHOLDER = "*Enter a plugin ID or CVE to see the plugin's details and NASL source here.*"
 # Leaves the panel as it is, for a reply that doesn't change it
 KEEP_PANEL = (gr.skip(), gr.skip(), gr.skip())
@@ -75,14 +75,6 @@ def text_of(message: dict) -> str:
     return "".join(part.get("text", "") for part in content)
 
 
-def chat_plugin(history: list[dict]) -> str | None:
-    """The plugin a chat is about: the first user message that names one."""
-    for message in history:
-        if message["role"] == "user" and (plugin_id := plugin_of(text_of(message))):
-            return plugin_id
-    return None
-
-
 def replay(history: list[dict]) -> tuple[str | None, list]:
     """
     Returns the chat's plugin ID and Claude transcript. Claude's answer is the last untitled
@@ -117,7 +109,7 @@ def replay(history: list[dict]) -> tuple[str | None, list]:
     return plugin_id, messages
 
 
-def cve_choice(cve: str) -> ChatMessage | str:
+def cve_choice(cve: str) -> gr.ChatMessage | str:
     """Asks which of the plugins that check a CVE to verify, with a button for each."""
     plugins = plugins_for_cve(cve)
     if not plugins:
@@ -130,12 +122,12 @@ def cve_choice(cve: str) -> ChatMessage | str:
         {"label": f"{plugin_id}: {name}" + (" (local)" if kind == "local" else ""), "value": plugin_id}
         for plugin_id, name, kind in plugins[:10]
     ]
-    return ChatMessage(content=text, options=options)
+    return gr.ChatMessage(content=text, options=options)
 
 
 async def reply(messages: list):
     """Streams Claude's turn, then adds the command checks and the quick replies."""
-    view: list[ChatMessage] = []
+    view: list[gr.ChatMessage] = []
     async for view in stream_turn(messages):
         yield view
     answer = view[-1].content
@@ -143,7 +135,7 @@ async def reply(messages: list):
         title, details, passed = checks
         # A collapsed step when everything passed; left open when there's something to read
         status = {"status": "done"} if passed else {}
-        view.append(ChatMessage(content=details, metadata={"title": title, **status}))
+        view.append(gr.ChatMessage(content=details, metadata={"title": title, **status}))
     # Gradio shows reply buttons only under the turn's last message
     view[-1].options = QUICK_REPLIES
     yield view
@@ -181,4 +173,4 @@ async def respond(message: str, history: list[dict]):
             yield "Start with a Nessus plugin ID or a CVE from the scan report.", *KEEP_PANEL
     except Exception as e:  # pylint: disable=broad-exception-caught
         # Replaces the failed turn so the next message picks up from the last good one
-        yield ChatMessage(content="", metadata={"title": f"Error: {e}"}), *KEEP_PANEL
+        yield gr.ChatMessage(content="", metadata={"title": f"Error: {e}"}), *KEEP_PANEL

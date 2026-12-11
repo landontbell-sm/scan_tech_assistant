@@ -35,7 +35,7 @@ QUOTED_REGEX = re.compile(r'"([^"]+)"')
 
 
 @dataclass
-class PluginDetails:
+class PluginDetails:  # pylint: disable=too-many-instance-attributes
     """The plugin metadata shown in the side panel."""
 
     name: str | None = None
@@ -129,6 +129,7 @@ def index_plugins(plugin_dir: str) -> dict:
 
 @lru_cache(maxsize=1)
 def load_index() -> dict:
+    """The index plugins.py built with the image."""
     with open(INDEX_PATH, encoding="utf-8") as f:
         return json.load(f)
 
@@ -161,6 +162,6 @@ def plugins_for_cve(cve: str) -> list[tuple[str, str, str]]:
     return sorted(found, key=lambda plugin: plugin[2] == "local")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     plugins_dir = sys.argv[1] if len(sys.argv) > 1 else "/opt/nessus/lib/nessus/plugins/"
     INDEX_PATH.write_text(json.dumps(index_plugins(plugins_dir)), encoding="utf-8")

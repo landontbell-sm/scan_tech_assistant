@@ -3,9 +3,10 @@
 from pathlib import Path
 import gradio as gr
 from gradio.utils import get_icon_path
-from scan_tech_assistant.chat import PANEL_PLACEHOLDER, chat_plugin, plugin_panel, respond
+from scan_tech_assistant.chat import KEEP_PANEL, PANEL_PLACEHOLDER, plugin_panel, respond
 
 MESSAGE_PLACEHOLDER = "Plugin ID, CVE, command output, or a question"
+WELCOME = (Path(__file__).parent / "templates/welcome.md").read_text(encoding="utf-8")
 # SecurityMetrics blue (#1670EA) as the 500 shade
 BRAND = gr.themes.Color(
     c50="#eef5fe",
@@ -37,11 +38,13 @@ THEME = gr.themes.Default(
 
 def settle_chat(history: list[dict]):
     """
-    Runs once the chat's value settles: a turn ends, or the chat is cleared. Shows the chat's
-    plugin, and puts back the message box's placeholder, which Gradio blanks while a reply runs
-    and never restores.
+    Runs once the chat's value settles: a turn ends, or the chat is cleared. Empties the panel
+    with the chat, and puts back the message box's placeholder, which Gradio blanks while a
+    reply runs and never restores.
     """
-    return *plugin_panel(chat_plugin(history)), gr.Textbox(placeholder=MESSAGE_PLACEHOLDER)
+    return *(KEEP_PANEL if history else plugin_panel(None)), gr.Textbox(
+        placeholder=MESSAGE_PLACEHOLDER
+    )
 
 
 with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) as demo:
@@ -55,7 +58,7 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
         chat = gr.ChatInterface(
             respond,
             chatbot=gr.Chatbot(
-                placeholder=Path("templates/welcome.md").read_text(encoding="utf-8"),
+                placeholder=WELCOME,
                 show_label=False,
                 scale=1,
                 buttons=["copy", "copy_all"],
@@ -68,7 +71,7 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
             api_visibility="private",
             analytics_enabled=False,
         )
-    chat.chatbot_value.change(
+    chat.chatbot_value.change(  # pylint: disable=no-member
         settle_chat,
         chat.chatbot_value,
         [panel, source_box, source_code, chat.textbox],
@@ -76,7 +79,9 @@ with gr.Blocks(title="Scan Tech Assistant", fill_height=True, fill_width=True) a
         show_progress="hidden",
     )
     # ChatInterface shows its value in the chat, and settle_chat empties the panel
-    new_chat.click(lambda: [], None, chat.chatbot_value, api_visibility="private")
+    new_chat.click(  # pylint: disable=no-member
+        lambda: [], None, chat.chatbot_value, api_visibility="private"
+    )
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     demo.launch(footer_links=[], theme=THEME, css=CSS)

@@ -2,6 +2,7 @@
 
 import os
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 from anthropic import AsyncAnthropic
 from anthropic.types.beta import BetaWebFetchTool20260209Param
@@ -9,8 +10,7 @@ from gradio import ChatMessage
 
 client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
-with open("prompts/system.md", encoding="utf-8") as f:
-    SYSTEM_PROMPT = f.read()
+SYSTEM_PROMPT = (Path(__file__).parent / "prompts/system.md").read_text(encoding="utf-8")
 WEB_FETCH: BetaWebFetchTool20260209Param = {
     "type": "web_fetch_20260209",
     "name": "web_fetch",
@@ -19,7 +19,7 @@ WEB_FETCH: BetaWebFetchTool20260209Param = {
 }
 
 
-async def stream_turn(messages: list):
+async def stream_turn(messages: list):  # pragma: no cover
     """
     Runs one turn, resuming pause_turn, and yields the turn's chat messages as it streams: a
     Thinking step with each web fetch nested under it, then the answer.

@@ -3,8 +3,6 @@ ENV PYTHONUNBUFFERED=1
 ENV GRADIO_ANALYTICS_ENABLED=False
 ENV GRADIO_SERVER_NAME=0.0.0.0
 ENV GRADIO_SERVER_PORT=8000
-# Resolve scan_tech_assistant imports to the source tree (where the prompts, templates and plugin_index.json live)
-ENV PYTHONPATH=/app
 
 WORKDIR /app
 
@@ -32,7 +30,6 @@ RUN python -m scan_tech_assistant.plugins
 # Copy the rest of the app
 COPY scan_tech_assistant/ scan_tech_assistant/
 
-WORKDIR /app/scan_tech_assistant
 EXPOSE 8000
 
-CMD ["python", "app.py"]
+CMD ["python", "-m", "scan_tech_assistant.app"]

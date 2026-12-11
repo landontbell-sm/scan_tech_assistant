@@ -27,7 +27,7 @@ setup(
     long_description_content_type="text/markdown",
     version="1.0.0",
     packages=find_packages(),
-    include_package_data=True,
+    package_data={"scan_tech_assistant": ["prompts/*", "templates/*", "tests/fixtures/*"]},
     install_requires=requirements(),
     python_requires=">=3.12",
 )

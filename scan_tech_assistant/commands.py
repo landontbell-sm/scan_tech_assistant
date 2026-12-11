@@ -62,4 +62,3 @@ def check_commands(markdown: str) -> tuple[str, str, bool] | None:
         return f"Checks: all {len(blocks)} commands passed", "\n".join(lines), True
     title = f"Checks: {failed} of {len(blocks)} commands have issues"
     return title, "\n".join(lines), False
-
